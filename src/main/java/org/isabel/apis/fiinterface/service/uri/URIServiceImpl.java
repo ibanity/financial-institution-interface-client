@@ -6,6 +6,8 @@ import org.apache.logging.log4j.Logger;
 import java.net.URI;
 import java.net.URISyntaxException;
 
+import static java.util.Objects.requireNonNull;
+
 public class URIServiceImpl implements URIService {
 
     private static final Logger LOGGER = LogManager.getLogger(URIService.class);
@@ -13,6 +15,8 @@ public class URIServiceImpl implements URIService {
     private final String baseURL;
 
     public URIServiceImpl(String baseURL) {
+        requireNonNull(baseURL, "Base URL is null");
+
         LOGGER.info("# Base URL set to: {}", baseURL);
 
         this.baseURL = baseURL;
@@ -21,6 +25,8 @@ public class URIServiceImpl implements URIService {
     @Override
     public URI getVopURI(String bankingFileID)
             throws URISyntaxException {
+        requireNonNull(bankingFileID, "Banking file ID is null");
+
         return new URI(baseURL)
                 .resolve(
                         Endpoints.GET_VOP.replace(bankingFileID)
@@ -30,6 +36,8 @@ public class URIServiceImpl implements URIService {
     @Override
     public URI getSignaturesURI(String bankingFileID)
             throws URISyntaxException {
+        requireNonNull(bankingFileID, "Banking file ID is null");
+
         return new URI(baseURL)
                 .resolve(
                         Endpoints.GET_SIGNATURES.replace(bankingFileID)
@@ -39,6 +47,8 @@ public class URIServiceImpl implements URIService {
     @Override
     public URI getBankingFileURI(String bankingFileID)
             throws URISyntaxException {
+        requireNonNull(bankingFileID, "Banking file ID is null");
+
         return new URI(baseURL)
                 .resolve(
                         Endpoints.GET_CONTENT.replace(bankingFileID)
@@ -59,15 +69,6 @@ public class URIServiceImpl implements URIService {
         return new URI(baseURL)
                 .resolve(Endpoints.CREATE_TOKEN.get()
                 );
-    }
-
-    @Override
-    public URI createInstantPaymentURI()
-            throws URISyntaxException {
-        return new URI(baseURL)
-                .resolve(Endpoints.CREATE_INSTANT_PAYMENT.get()
-                );
-
     }
 
 }

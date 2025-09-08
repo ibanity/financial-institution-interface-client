@@ -22,6 +22,26 @@ import java.util.Collection;
 
 import static java.util.Objects.requireNonNull;
 
+/**
+ * Service for configuring mutual TLS (Transport Layer Security) authentication.
+ * <p>
+ * This service handles the loading and configuration of client certificates and private keys
+ * required for mutual TLS authentication with the FI Interface API. It creates and configures
+ * an SSL context that can be used by HTTP clients to establish secure, authenticated connections.
+ * </p>
+ * <p>
+ * Supported key formats:
+ * <ul>
+ *   <li>Private keys in PKCS#8 PEM format</li>
+ *   <li>Certificate chains in X.509 PEM format</li>
+ * </ul>
+ * Make sure that the private key is not protected by a passphrase. If needed, convert it to an unencrypted format with
+ * tools like OpenSSL.
+ * </p>
+ *
+ * @author Kevin Strijbos
+ * @since 1.0
+ */
 public class MutualTLSService {
 
     private static final Logger LOGGER = LogManager.getLogger(MutualTLSService.class);
@@ -41,10 +61,32 @@ public class MutualTLSService {
         this.password = password;
     }
 
+    /**
+     * Creates a new builder instance for constructing MutualTLSService.
+     *
+     * @return a new Builder instance
+     */
     public static Builder builder() {
         return new Builder();
     }
 
+    /**
+     * Loads the private key and certificate chain, then creates a configured SSL context.
+     * <p>
+     * This method performs the following operations:
+     * <ol>
+     *   <li>Reads and parses the private key from the specified file</li>
+     *   <li>Reads and parses the certificate chain from the specified file</li>
+     *   <li>Creates a JKS keystore and adds the key and certificate chain</li>
+     *   <li>Initializes a KeyManagerFactory with the keystore</li>
+     *   <li>Creates and initializes an SSL context for TLS connections</li>
+     * </ol>
+     * </p>
+     *
+     * @return configured SSL context ready for mutual TLS authentication
+     * @throws UncheckedIOException if an I/O error occurs while reading key files
+     * @throws RuntimeException     if any cryptographic operation fails
+     */
     public SSLContext loadKeys() {
         try {
             LOGGER.info("# Loading keys from: {}, {}", privateKeyPath, publicKeyPath);
@@ -157,6 +199,13 @@ public class MutualTLSService {
         return keyManagerFactory;
     }
 
+    /**
+     * Builder class for constructing MutualTLSService instances.
+     * <p>
+     * This builder ensures all required paths and credentials are provided
+     * before creating the service instance.
+     * </p>
+     */
     public static class Builder {
         private String privateKeyPath;
         private String publicKeyPath;
@@ -164,21 +213,57 @@ public class MutualTLSService {
 
         private Builder() {}
 
+        /**
+         * Sets the path to the private key file.
+         * <p>
+         * The private key must be in PKCS#8 PEM format.
+         * </p>
+         *
+         * @param privateKeyPath path to the private key file
+         * @return this builder instance
+         */
         public Builder withPrivateKeyPath(String privateKeyPath) {
             this.privateKeyPath = privateKeyPath;
             return this;
         }
 
+        /**
+         * Sets the path to the certificate chain file.
+         * <p>
+         * The certificate chain must be in X.509 PEM format.
+         * </p>
+         *
+         * @param publicKeyPath path to the certificate chain file
+         * @return this builder instance
+         */
         public Builder withPublicKeyPath(String publicKeyPath) {
             this.publicKeyPath = publicKeyPath;
             return this;
         }
 
+        /**
+         * Sets the password for keystore protection.
+         * <p>
+         * This password is used to protect the private key entry in the keystore.
+         * </p>
+         *
+         * @param password the keystore password
+         * @return this builder instance
+         */
         public Builder withPassword(String password) {
             this.password = password;
             return this;
         }
 
+        /**
+         * Builds the MutualTLSService instance.
+         * <p>
+         * All required fields must be set before calling this method.
+         * </p>
+         *
+         * @return a new MutualTLSService instance
+         * @throws NullPointerException if any required field is null
+         */
         public MutualTLSService build() {
             requireNonNull(privateKeyPath, "Private key path must be configured");
             requireNonNull(publicKeyPath, "Public key path must be configured");

@@ -32,6 +32,21 @@ import java.util.concurrent.Executor;
 
 import static java.util.Objects.*;
 
+/**
+ * HTTP client for the FI Interface API.
+ * <p>
+ * This client provides functionality to send GET and POST requests to the FI Interface API,
+ * handle JSON responses, and download binary files. It supports SSL/TLS configuration,
+ * authorization headers, and different media types for request bodies.
+ * </p>
+ * <p>
+ * The client is built using the Java 11+ HttpClient and requires proper SSL context
+ * configuration for secure communication with the API endpoints.
+ * </p>
+ *
+ * @author Kevin Strijbos
+ * @since 1.0
+ */
 public class FIInterfaceHTTPClient {
 
     private static final Logger LOGGER = LogManager.getLogger(FIInterfaceHTTPClient.class);
@@ -50,28 +65,34 @@ public class FIInterfaceHTTPClient {
     private final ObjectMapper objectMapper;
 
     private FIInterfaceHTTPClient(
-            Executor executor,
-            Duration connectTimeout,
+            HttpClient httpClient,
             RequestBodyCreatorFactory requestBodyCreatorFactory,
-            ObjectMapper objectMapper,
-            SSLContext sslContext
+            ObjectMapper objectMapper
     ) {
-        this.httpClient = HttpClient
-                .newBuilder()
-                .executor(executor)
-                .connectTimeout(connectTimeout)
-                .sslContext(sslContext)
-                .sslParameters(sslParameters())
-                .build();
-
+        this.httpClient = httpClient;
         this.requestBodyCreatorFactory = requestBodyCreatorFactory;
         this.objectMapper = objectMapper;
     }
 
+    /**
+     * Creates a new builder instance for constructing FIInterfaceHTTPClient.
+     *
+     * @return a new Builder instance
+     */
     public static Builder builder() {
         return new Builder();
     }
 
+    /**
+     * Sends a GET request and returns a JSON response.
+     *
+     * @param <T>        the type of the response body, must extend BaseBody
+     * @param getRequest the GET request configuration
+     * @return the response containing the deserialized body and status code
+     * @throws IOException              if an I/O error occurs during the request
+     * @throws InterruptedException     if the request is interrupted
+     * @throws FIInterfaceAPIException  if the API returns an error response
+     */
     public <T extends BaseBody> Response<T> get(GETRequest<T> getRequest)
             throws IOException, InterruptedException, FIInterfaceAPIException {
         LOGGER.debug("# Sending GET request to {}", getRequest.uri());
@@ -92,6 +113,16 @@ public class FIInterfaceHTTPClient {
         );
     }
 
+    /**
+     * Sends a POST request with a request body and returns a JSON response.
+     *
+     * @param <T>         the type of the response body, must extend BaseBody
+     * @param postRequest the POST request configuration including body and media type
+     * @return the response containing the deserialized body and status code
+     * @throws IOException              if an I/O error occurs during the request
+     * @throws InterruptedException     if the request is interrupted
+     * @throws FIInterfaceAPIException  if the API returns an error response
+     */
     public <T extends BaseBody> Response<T> post(POSTRequest<T> postRequest)
             throws IOException, InterruptedException, FIInterfaceAPIException {
         LOGGER.debug("# Sending POST request to {}", postRequest.uri());
@@ -114,6 +145,14 @@ public class FIInterfaceHTTPClient {
         );
     }
 
+    /**
+     * Downloads a file from the API as a binary stream.
+     *
+     * @param getRequest the GET request configuration for file download
+     * @return the response containing the file data and status code
+     * @throws IOException          if an I/O error occurs during the request
+     * @throws InterruptedException if the request is interrupted
+     */
     public Response<File> download(GETRequest<File> getRequest)
             throws IOException, InterruptedException {
         LOGGER.debug("# Retrieving file from {}", getRequest.uri());
@@ -233,7 +272,7 @@ public class FIInterfaceHTTPClient {
         );
 
         return new Response<>(
-                body,
+                Optional.ofNullable(body),
                 response.statusCode()
         );
     }
@@ -272,6 +311,13 @@ public class FIInterfaceHTTPClient {
         }
     }
 
+    /**
+     * Builder class for constructing FIInterfaceHTTPClient instances.
+     * <p>
+     * This builder follows the builder pattern and ensures all required
+     * dependencies are provided before creating the client instance.
+     * </p>
+     */
     public static class Builder {
         private Executor executor;
         private Duration connectTimeout;
@@ -279,45 +325,115 @@ public class FIInterfaceHTTPClient {
         private ObjectMapper objectMapper;
         private SSLContext sslContext;
 
+        private HttpClient httpClient;
+
+        /**
+         * Sets the executor for handling HTTP requests.
+         *
+         * @param executor the executor to use
+         * @return this builder instance
+         */
         public Builder withThreadPool(Executor executor) {
             this.executor = executor;
             return this;
         }
 
+        /**
+         * Sets the connection timeout duration.
+         *
+         * @param duration the timeout duration
+         * @return this builder instance
+         */
         public Builder withConnectTimeout(Duration duration) {
             this.connectTimeout = duration;
             return this;
         }
 
+        /**
+         * Sets the request body creator factory.
+         *
+         * @param factory the factory for creating request bodies
+         * @return this builder instance
+         */
         public Builder withRequestBodyCreatorFactory(RequestBodyCreatorFactory factory) {
             this.requestBodyCreatorFactory = factory;
             return this;
         }
 
+        /**
+         * Sets the Jackson ObjectMapper for JSON processing.
+         *
+         * @param objectMapper the ObjectMapper to use
+         * @return this builder instance
+         */
         public Builder withObjectMapper(ObjectMapper objectMapper) {
             this.objectMapper = objectMapper;
             return this;
         }
 
+        /**
+         * Sets the SSL context for secure connections.
+         *
+         * @param sslContext the SSL context to use
+         * @return this builder instance
+         */
         public Builder withSSLContext(SSLContext sslContext) {
             this.sslContext = sslContext;
             return this;
         }
 
+        /**
+         * Sets a pre-configured HttpClient instance.
+         * <p>
+         * If this method is used, other configuration methods (like withSSLContext, withConnectTimeout, etc.)
+         * will be ignored.
+         * </p>
+         *
+         * @param httpClient the pre-configured HttpClient
+         * @return this builder instance
+         */
+        public Builder withHttpClient(HttpClient httpClient) {
+            this.httpClient = httpClient;
+            return this;
+        }
+
+        /**
+         * Builds the FIInterfaceHTTPClient instance.
+         * <p>
+         * All required fields must be set before calling this method.
+         * </p>
+         *
+         * @return a new FIInterfaceHTTPClient instance
+         * @throws NullPointerException if any required field is null
+         */
         public FIInterfaceHTTPClient build() {
-            requireNonNull(executor, "Thread pool must be configured");
-            requireNonNull(connectTimeout, "Connect timeout must be configured");
             requireNonNull(requestBodyCreatorFactory, "Request body creator factory must be configured");
             requireNonNull(objectMapper, "ObjectMapper must be configured");
-            requireNonNull(sslContext, "SSL context must be configured");
 
             return new FIInterfaceHTTPClient(
-                    executor,
-                    connectTimeout,
+                    httpClient(),
                     requestBodyCreatorFactory,
-                    objectMapper,
-                    sslContext
+                    objectMapper
             );
+        }
+
+        private HttpClient httpClient() {
+            return Optional
+                    .ofNullable(this.httpClient)
+                    .orElseGet(this::defaultHttpClient);
+        }
+
+        private HttpClient defaultHttpClient() {
+            requireNonNull(executor, "Thread pool must be configured");
+            requireNonNull(connectTimeout, "Connect timeout must be configured");
+            requireNonNull(sslContext, "SSL context must be configured");
+
+            return HttpClient
+                    .newBuilder()
+                    .sslContext(sslContext)
+                    .connectTimeout(connectTimeout)
+                    .executor(executor)
+                    .build();
         }
     }
 

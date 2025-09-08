@@ -19,6 +19,21 @@ import java.util.Base64;
 import static java.util.Objects.isNull;
 import static java.util.Objects.requireNonNull;
 
+/**
+ * Bearer token service implementation for OAuth 2.0 client credentials flow.
+ * <p>
+ * This service manages OAuth 2.0 bearer tokens for API authentication using the client credentials grant type.
+ * It automatically handles token refresh when tokens expire and provides authorization headers for HTTP requests.
+ * The service uses Basic authentication with client credentials to obtain access tokens from the authorization server.
+ * </p>
+ * <p>
+ * Token expiry is managed automatically with a buffer time to account for network latency.
+ * The service will refresh tokens before they expire to ensure continuous API access.
+ * </p>
+ *
+ * @author Kevin Strijbos
+ * @since 1.0
+ */
 public class BearerTokenService implements AuthorizationService {
 
     // Account for network latency etc.
@@ -51,10 +66,28 @@ public class BearerTokenService implements AuthorizationService {
         this.fiInterfaceHTTPClient = fiInterfaceHTTPClient;
     }
 
+    /**
+     * Creates a new builder instance for constructing a BearerTokenService.
+     *
+     * @return a new Builder instance
+     */
     public static Builder builder() {
         return new Builder();
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Returns a Bearer token authorization header. If the current token is expired,
+     * a new token will be automatically requested before returning the header.
+     * </p>
+     *
+     * @return authorization header with Bearer token
+     * @throws IOException              if an I/O error occurs during token refresh
+     * @throws InterruptedException     if the token refresh is interrupted
+     * @throws URISyntaxException       if URI construction fails during token refresh
+     * @throws FIInterfaceAPIException  if the token request fails
+     */
     @Override
     public AuthorizationHeader getAuthorizationHeader()
             throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
@@ -65,6 +98,18 @@ public class BearerTokenService implements AuthorizationService {
         return new AuthorizationHeader("Authorization", "Bearer " + this.accessToken);
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Requests a new access token from the authorization server using the client credentials grant type.
+     * The token expiry time is calculated and stored for automatic refresh management.
+     * </p>
+     *
+     * @throws IOException              if an I/O error occurs during the token request
+     * @throws InterruptedException     if the token request is interrupted
+     * @throws URISyntaxException       if URI construction fails
+     * @throws FIInterfaceAPIException  if the token request fails
+     */
     @Override
     public void refresh()
             throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
@@ -145,6 +190,13 @@ public class BearerTokenService implements AuthorizationService {
                 );
     }
 
+    /**
+     * Builder class for constructing BearerTokenService instances.
+     * <p>
+     * This builder follows the builder pattern and ensures all required
+     * OAuth 2.0 client credentials and dependencies are provided before creating the service instance.
+     * </p>
+     */
     public static class Builder {
         private URIService uriService;
         private String clientID;
@@ -154,31 +206,73 @@ public class BearerTokenService implements AuthorizationService {
 
         private Builder() {}
 
+        /**
+         * Sets the URI service for constructing API endpoints.
+         *
+         * @param uriService the URI service to use
+         * @return this builder instance
+         */
         public Builder withUriService(URIService uriService) {
             this.uriService = uriService;
             return this;
         }
 
+        /**
+         * Sets the OAuth 2.0 client identifier.
+         *
+         * @param clientID the client identifier
+         * @return this builder instance
+         */
         public Builder withClientID(String clientID) {
             this.clientID = clientID;
             return this;
         }
 
+        /**
+         * Sets the OAuth 2.0 client secret.
+         *
+         * @param clientSecret the client secret
+         * @return this builder instance
+         */
         public Builder withClientSecret(String clientSecret) {
             this.clientSecret = clientSecret;
             return this;
         }
 
+        /**
+         * Sets the HTTP client for making token requests.
+         *
+         * @param fiInterfaceHTTPClient the HTTP client to use
+         * @return this builder instance
+         */
         public Builder withFiInterfaceHTTPClient(FIInterfaceHTTPClient fiInterfaceHTTPClient) {
             this.fiInterfaceHTTPClient = fiInterfaceHTTPClient;
             return this;
         }
 
+        /**
+         * Sets the OAuth 2.0 scope for token requests.
+         *
+         * @param scope the scope string
+         * @return this builder instance
+         */
         public Builder withScope(String scope) {
             this.scope = scope;
             return this;
         }
 
+        /**
+         * Builds the BearerTokenService instance.
+         * <p>
+         * All required fields must be set before calling this method.
+         * </p>
+         *
+         * @return a new BearerTokenService instance
+         * @throws IOException           if an I/O error occurs during initialization
+         * @throws InterruptedException  if the initialization is interrupted
+         * @throws URISyntaxException    if URI construction fails
+         * @throws NullPointerException if any required field is null
+         */
         public BearerTokenService build()
                 throws IOException, InterruptedException, URISyntaxException {
             requireNonNull(uriService, "URIService must be configured");

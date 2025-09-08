@@ -5,8 +5,7 @@ public enum Endpoints {
     GET_SIGNATURES("/fi-interface/bankingfiles/{bankingFileID}/signatures"),
     GET_CONTENT("/fi-interface/bankingfiles/{bankingFileID}/content"),
     GET_JWKS("/fi-interface/.well-known/jwks.json"),
-    CREATE_TOKEN("/fi-interface/oauth2/token"),
-    CREATE_INSTANT_PAYMENT("/fi-interface/instant-payments");
+    CREATE_TOKEN("/fi-interface/oauth2/token");
 
     private final String endpoint;
 
