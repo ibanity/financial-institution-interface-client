@@ -7,14 +7,15 @@ import org.isabel.apis.fiinterface.dto.in.Token;
 import org.isabel.apis.fiinterface.dto.out.CreateTokenRequestBody;
 import org.isabel.apis.fiinterface.exception.FIInterfaceAPIException;
 import org.isabel.apis.fiinterface.http.FIInterfaceHTTPClient;
+import org.isabel.apis.fiinterface.http.MediaType;
 import org.isabel.apis.fiinterface.http.dto.POSTRequest;
-import org.isabel.apis.fiinterface.http.requestbody.MediaType;
 import org.isabel.apis.fiinterface.service.uri.URIService;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.UUID;
 
 import static java.util.Objects.isNull;
 import static java.util.Objects.requireNonNull;
@@ -83,10 +84,10 @@ public class BearerTokenService implements AuthorizationService {
      * </p>
      *
      * @return authorization header with Bearer token
-     * @throws IOException              if an I/O error occurs during token refresh
-     * @throws InterruptedException     if the token refresh is interrupted
-     * @throws URISyntaxException       if URI construction fails during token refresh
-     * @throws FIInterfaceAPIException  if the token request fails
+     * @throws IOException             if an I/O error occurs during token refresh
+     * @throws InterruptedException    if the token refresh is interrupted
+     * @throws URISyntaxException      if URI construction fails during token refresh
+     * @throws FIInterfaceAPIException if the token request fails
      */
     @Override
     public AuthorizationHeader getAuthorizationHeader()
@@ -105,10 +106,10 @@ public class BearerTokenService implements AuthorizationService {
      * The token expiry time is calculated and stored for automatic refresh management.
      * </p>
      *
-     * @throws IOException              if an I/O error occurs during the token request
-     * @throws InterruptedException     if the token request is interrupted
-     * @throws URISyntaxException       if URI construction fails
-     * @throws FIInterfaceAPIException  if the token request fails
+     * @throws IOException             if an I/O error occurs during the token request
+     * @throws InterruptedException    if the token request is interrupted
+     * @throws URISyntaxException      if URI construction fails
+     * @throws FIInterfaceAPIException if the token request fails
      */
     @Override
     public void refresh()
@@ -157,10 +158,10 @@ public class BearerTokenService implements AuthorizationService {
                 .isAfter(this.expiryTime);
     }
 
-    private POSTRequest<org.isabel.apis.fiinterface.dto.in.Token> createTokenRequest()
+    private POSTRequest<Token> createTokenRequest()
             throws URISyntaxException {
         return POSTRequest
-                .<org.isabel.apis.fiinterface.dto.in.Token>builder()
+                .<Token>builder()
                 .withUri(
                         uriService.createTokenURI()
                 )
@@ -171,7 +172,13 @@ public class BearerTokenService implements AuthorizationService {
                         new CreateTokenRequestBody(GRANT_TYPE, scope)
                 )
                 .withRequestBodyMediaType(MediaType.URL_ENCODED)
-                .withResponseType(org.isabel.apis.fiinterface.dto.in.Token.class)
+                .withResponseType(Token.class)
+                .withAcceptHeaderValue(MediaType.JSON)
+                .withIdempotencyKey(
+                        UUID
+                                .randomUUID()
+                                .toString()
+                )
                 .build();
     }
 
@@ -268,9 +275,9 @@ public class BearerTokenService implements AuthorizationService {
          * </p>
          *
          * @return a new BearerTokenService instance
-         * @throws IOException           if an I/O error occurs during initialization
-         * @throws InterruptedException  if the initialization is interrupted
-         * @throws URISyntaxException    if URI construction fails
+         * @throws IOException          if an I/O error occurs during initialization
+         * @throws InterruptedException if the initialization is interrupted
+         * @throws URISyntaxException   if URI construction fails
          * @throws NullPointerException if any required field is null
          */
         public BearerTokenService build()

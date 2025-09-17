@@ -1,9 +1,11 @@
 package org.isabel.apis.fiinterface.http.requestbody;
 
+import org.isabel.apis.fiinterface.http.MediaType;
+
 public interface RequestBodyCreator {
 
-    public MediaType getMediaType();
+    MediaType getMediaType();
 
-    public String createBody(Object requestBody);
+    String createBody(Object requestBody);
 
 }

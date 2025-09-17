@@ -8,16 +8,12 @@ import javax.net.ssl.SSLContext;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.*;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
-import java.security.spec.InvalidKeySpecException;
-import java.security.spec.PKCS8EncodedKeySpec;
-import java.util.Base64;
 import java.util.Collection;
 
 import static java.util.Objects.requireNonNull;
@@ -91,7 +87,7 @@ public class MutualTLSService {
         try {
             LOGGER.info("# Loading keys from: {}, {}", privateKeyPath, publicKeyPath);
 
-            final Key privateKey = readPrivateKey(privateKeyPath);
+            final Key privateKey = PrivateKeyService.read(privateKeyPath);
             LOGGER.info("# Private key loaded");
 
             final Collection<? extends Certificate> publicKeyChain = readChain(publicKeyPath);
@@ -123,33 +119,12 @@ public class MutualTLSService {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         } catch (NoSuchAlgorithmException
-                 | InvalidKeySpecException
                  | CertificateException
                  | KeyStoreException
                  | UnrecoverableKeyException
                  | KeyManagementException e) {
             throw new RuntimeException(e);
         }
-    }
-
-    private Key readPrivateKey(String privateKeyPath)
-            throws InvalidKeySpecException, NoSuchAlgorithmException, IOException {
-        byte[] privateKey = Files.readAllBytes(Path.of(privateKeyPath));
-
-        String privateKeyAsText = new String(privateKey, Charset.defaultCharset())
-                .replace("-----BEGIN PRIVATE KEY-----", "")
-                .replaceAll(System.lineSeparator(), "")
-                .replace("-----END PRIVATE KEY-----", "");
-
-        byte[] decoded = Base64
-                .getDecoder()
-                .decode(privateKeyAsText);
-
-        return KeyFactory
-                .getInstance("RSA")
-                .generatePrivate(
-                        new PKCS8EncodedKeySpec(decoded)
-                );
     }
 
     private Collection<? extends Certificate> readChain(String publicKeyPath)

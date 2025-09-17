@@ -5,43 +5,39 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.isabel.apis.fiinterface.dto.in.BaseBody;
 import org.isabel.apis.fiinterface.dto.in.Error;
-import org.isabel.apis.fiinterface.dto.in.File;
 import org.isabel.apis.fiinterface.dto.in.Response;
 import org.isabel.apis.fiinterface.exception.FIInterfaceAPIException;
-import org.isabel.apis.fiinterface.http.dto.GETRequest;
+import org.isabel.apis.fiinterface.http.dto.GETJsonRequest;
+import org.isabel.apis.fiinterface.http.dto.GETXmlRequest;
+import org.isabel.apis.fiinterface.http.dto.HTTPRequest;
 import org.isabel.apis.fiinterface.http.dto.POSTRequest;
-import org.isabel.apis.fiinterface.http.requestbody.MediaType;
 import org.isabel.apis.fiinterface.http.requestbody.RequestBodyCreatorFactory;
 import org.isabel.apis.fiinterface.http.responsebody.JSONBodyHandler;
-import org.isabel.apis.fiinterface.service.authorization.AuthorizationService.AuthorizationHeader;
+import org.isabel.apis.fiinterface.service.integrity.DigestService;
+import org.isabel.apis.fiinterface.service.integrity.SignatureService;
 
 import javax.net.ssl.SSLContext;
-import javax.net.ssl.SSLParameters;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandler;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 
-import static java.util.Objects.*;
+import static java.util.Objects.requireNonNull;
 
 /**
  * HTTP client for the FI Interface API.
  * <p>
- * This client provides functionality to send GET and POST requests to the FI Interface API,
- * handle JSON responses, and download binary files. It supports SSL/TLS configuration,
- * authorization headers, and different media types for request bodies.
- * </p>
- * <p>
- * The client is built using the Java 11+ HttpClient and requires proper SSL context
- * configuration for secure communication with the API endpoints.
+ * Provides functionality to send GET and POST requests to the FI Interface API
+ * and handle JSON responses. Supports SSL/TLS configuration, authorization headers,
+ * and different media types for request bodies.
  * </p>
  *
  * @author Kevin Strijbos
@@ -52,26 +48,27 @@ public class FIInterfaceHTTPClient {
     private static final Logger LOGGER = LogManager.getLogger(FIInterfaceHTTPClient.class);
 
     private static final String ACCEPT_HEADER_NAME = "Accept";
-    private static final String ACCEPT_HEADER_JSON_VALUE = "application/json";
-    private static final String ACCEPT_HEADER_BINARY_VALUE = "application/octet-stream";
-
     private static final String CONTENT_TYPE_HEADER_NAME = "Content-Type";
-
-    private static final String CONTENT_DISPOSITION_HEADER = "Content-Disposition";
-    private static final String DEFAULT_FILE_NAME = "downloaded_file";
+    private static final String IDEMPOTENCY_KEY_HEADER_NAME = "ibanity-idempotency-key";
 
     private final HttpClient httpClient;
     private final RequestBodyCreatorFactory requestBodyCreatorFactory;
     private final ObjectMapper objectMapper;
+    private final SignatureService signatureService;
+    private final DigestService digestService;
 
     private FIInterfaceHTTPClient(
             HttpClient httpClient,
             RequestBodyCreatorFactory requestBodyCreatorFactory,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            SignatureService signatureService,
+            DigestService digestService
     ) {
         this.httpClient = httpClient;
         this.requestBodyCreatorFactory = requestBodyCreatorFactory;
         this.objectMapper = objectMapper;
+        this.signatureService = signatureService;
+        this.digestService = digestService;
     }
 
     /**
@@ -84,25 +81,26 @@ public class FIInterfaceHTTPClient {
     }
 
     /**
-     * Sends a GET request and returns a JSON response.
+     * Sends a GET request for JSON data and returns a typed response.
+     * <p>
+     * This method is specifically designed for requests that expect JSON responses.
+     * The response will be automatically deserialized to the specified type using
+     * the configured ObjectMapper.
+     * </p>
      *
      * @param <T>        the type of the response body, must extend BaseBody
-     * @param getRequest the GET request configuration
+     * @param getRequest the GET JSON request configuration
      * @return the response containing the deserialized body and status code
-     * @throws IOException              if an I/O error occurs during the request
-     * @throws InterruptedException     if the request is interrupted
-     * @throws FIInterfaceAPIException  if the API returns an error response
+     * @throws IOException             if an I/O error occurs during the request
+     * @throws InterruptedException    if the request is interrupted
+     * @throws FIInterfaceAPIException if the API returns an error response
      */
-    public <T extends BaseBody> Response<T> get(GETRequest<T> getRequest)
+    public <T extends BaseBody> Response<T> get(GETJsonRequest<T> getRequest)
             throws IOException, InterruptedException, FIInterfaceAPIException {
-        LOGGER.debug("# Sending GET request to {}", getRequest.uri());
+        LOGGER.debug("# Sending GET JSON request to {}", getRequest.uri());
 
         HttpRequest request =
-                setupBuilder(
-                        getRequest.uri(),
-                        getRequest.authorizationHeader(),
-                        ACCEPT_HEADER_JSON_VALUE
-                )
+                setupBuilder(getRequest)
                         .build();
 
         return send(
@@ -114,27 +112,55 @@ public class FIInterfaceHTTPClient {
     }
 
     /**
+     * Sends a GET request for XML data and returns the response as an InputStream.
+     * <p>
+     * This method is specifically designed for requests that expect XML responses.
+     * The response body is returned as an InputStream for custom XML processing
+     * by the caller.
+     * </p>
+     *
+     * @param getRequest the GET XML request configuration
+     * @return the response containing the XML input stream and HTTP status code
+     * @throws IOException          if an I/O error occurs during the request
+     * @throws InterruptedException if the request is interrupted
+     */
+    public Response<InputStream> get(GETXmlRequest getRequest)
+            throws IOException, InterruptedException {
+        LOGGER.debug("# Sending GET XML request to {}", getRequest.uri());
+
+        HttpRequest request =
+                setupBuilder(getRequest)
+                        .build();
+
+        HttpResponse<InputStream> response = httpClient.send(
+                request,
+                HttpResponse.BodyHandlers.ofInputStream()
+        );
+
+        return new Response<>(
+                Optional.ofNullable(
+                        response.body()
+                ),
+                response.statusCode()
+        );
+    }
+
+    /**
      * Sends a POST request with a request body and returns a JSON response.
      *
      * @param <T>         the type of the response body, must extend BaseBody
      * @param postRequest the POST request configuration including body and media type
      * @return the response containing the deserialized body and status code
-     * @throws IOException              if an I/O error occurs during the request
-     * @throws InterruptedException     if the request is interrupted
-     * @throws FIInterfaceAPIException  if the API returns an error response
+     * @throws IOException             if an I/O error occurs during the request
+     * @throws InterruptedException    if the request is interrupted
+     * @throws FIInterfaceAPIException if the API returns an error response
      */
     public <T extends BaseBody> Response<T> post(POSTRequest<T> postRequest)
             throws IOException, InterruptedException, FIInterfaceAPIException {
         LOGGER.debug("# Sending POST request to {}", postRequest.uri());
 
         HttpRequest request =
-                setupBuilder(
-                        postRequest.uri(),
-                        postRequest.authorizationHeader(),
-                        ACCEPT_HEADER_JSON_VALUE,
-                        postRequest.requestBody(),
-                        postRequest.requestBodyMediaType()
-                )
+                setupPOSTBuilder(postRequest)
                         .build();
 
         return send(
@@ -145,115 +171,81 @@ public class FIInterfaceHTTPClient {
         );
     }
 
-    /**
-     * Downloads a file from the API as a binary stream.
-     *
-     * @param getRequest the GET request configuration for file download
-     * @return the response containing the file data and status code
-     * @throws IOException          if an I/O error occurs during the request
-     * @throws InterruptedException if the request is interrupted
-     */
-    public Response<File> download(GETRequest<File> getRequest)
-            throws IOException, InterruptedException {
-        LOGGER.debug("# Retrieving file from {}", getRequest.uri());
-
-        HttpResponse<InputStream> response = httpClient.send(
-                setupBuilder(
-                        getRequest.uri(),
-                        getRequest.authorizationHeader(),
-                        ACCEPT_HEADER_BINARY_VALUE
-                )
-                        .build(),
-                HttpResponse.BodyHandlers.ofInputStream()
-        );
-
-        return createFile(response);
-    }
-
-    private HttpRequest.Builder setupBuilder(
-            URI uri,
-            AuthorizationHeader authorizationHeader,
-            String acceptHeaderValue
-    ) {
+    private HttpRequest.Builder setupBuilder(HTTPRequest<?> httpRequest) {
         HttpRequest.Builder requestBuilder = HttpRequest
                 .newBuilder()
-                .uri(uri)
-                .header(ACCEPT_HEADER_NAME, acceptHeaderValue)
+                .uri(
+                        httpRequest.uri()
+                )
+                .header(
+                        ACCEPT_HEADER_NAME,
+                        httpRequest
+                                .acceptHeaderValue()
+                                .mime()
+                )
+                .header(
+                        IDEMPOTENCY_KEY_HEADER_NAME,
+                        httpRequest.idempotencyKey()
+                )
                 .GET();
 
-        maybeAddAuthorizationHeader(
-                requestBuilder,
-                authorizationHeader
-        );
+        httpRequest
+                .authorizationHeader()
+                .ifPresent(
+                        authorizationHeader -> requestBuilder.header(
+                                authorizationHeader.name(),
+                                authorizationHeader.value()
+                        )
+                );
 
         return requestBuilder;
     }
 
-    private HttpRequest.Builder setupBuilder(
-            URI uri,
-            AuthorizationHeader authorizationHeader,
-            String acceptHeaderValue,
-            Object requestBody,
-            MediaType requestBodyMediaType
-    ) {
-        HttpRequest.Builder requestBuilder = setupBuilder(
-                uri, authorizationHeader, acceptHeaderValue
-        );
+    private HttpRequest.Builder setupPOSTBuilder(POSTRequest<?> postRequest) {
+        HttpRequest.Builder requestBuilder = setupBuilder(postRequest);
 
-        String body = createBody(requestBody, requestBodyMediaType);
+        String body = createBody(
+                postRequest.requestBody(),
+                postRequest.requestBodyMediaType()
+        );
 
         requestBuilder =
                 requestBuilder
                         .header(
                                 CONTENT_TYPE_HEADER_NAME,
-                                requestBodyMediaType.getContentTypeHeaderValue()
+                                postRequest
+                                        .requestBodyMediaType()
+                                        .mime()
                         )
                         .POST(
                                 BodyPublishers.ofString(body)
                         );
 
+        maybeAddSignatureAndDigestHeader(
+                requestBuilder,
+                postRequest,
+                body
+        );
+
         return requestBuilder;
     }
 
-    private Response<File> createFile(HttpResponse<InputStream> response) {
-        String fileName =
-                getFileNameFromContentDispositionHeader(
-                        response
-                                .headers()
-                                .firstValue(CONTENT_DISPOSITION_HEADER)
-                                .orElse("")
-                );
-
-        File file = new File(
-                fileName,
-                response.body()
-        );
-
-        return new Response<>(
-                file,
-                response.statusCode()
-        );
-    }
-
-    private String getFileNameFromContentDispositionHeader(String contentDispositionHeader) {
-        if (contentDispositionHeader.isBlank()) {
-            return DEFAULT_FILE_NAME;
-        } else {
-            String[] parts = contentDispositionHeader.split("filename=");
-
-            return parts.length > 1 ?
-                    parts[1] :
-                    DEFAULT_FILE_NAME;
-        }
-    }
-
-    private void maybeAddAuthorizationHeader(
-            HttpRequest.Builder requestBuilder,
-            AuthorizationHeader authorizationHeader
+    private void maybeAddSignatureAndDigestHeader(
+            HttpRequest.Builder builder,
+            POSTRequest<?> postRequest,
+            String body
     ) {
-        Optional
-                .ofNullable(authorizationHeader)
-                .ifPresent(header -> requestBuilder.header(header.name(), header.value()));
+        if (postRequest.toSign()) {
+            String digest = digestService.createDigest(body);
+
+            signatureService.sign(postRequest, digest);
+
+            builder.header("Digest", digest);
+            builder.header(
+                    "Signature",
+                    postRequest.signature()
+            );
+        }
     }
 
     private <T> BodyHandler<T> getJsonBodyHandler(Class<T> responseType) {
@@ -265,16 +257,13 @@ public class FIInterfaceHTTPClient {
             BodyHandler<T> bodyHandler
     )
             throws IOException, InterruptedException, FIInterfaceAPIException {
-        HttpResponse<T> response = httpClient.send(request, bodyHandler);
-
-        T body = maybeThrow(
-                response.body()
+        Response<T> response = mapResponse(
+                httpClient.send(request, bodyHandler)
         );
 
-        return new Response<>(
-                Optional.ofNullable(body),
-                response.statusCode()
-        );
+        maybeThrow(response);
+
+        return response;
     }
 
     private String createBody(Object requestBody, MediaType mediaType) {
@@ -283,31 +272,29 @@ public class FIInterfaceHTTPClient {
                 .createBody(requestBody);
     }
 
-    private SSLParameters sslParameters() {
-        SSLParameters sslParam = new SSLParameters();
-
-        sslParam.setNeedClientAuth(true);
-
-        return sslParam;
+    private <T extends BaseBody> Response<T> mapResponse(HttpResponse<T> httpResponse) {
+        return new Response<>(
+                Optional.ofNullable(
+                        httpResponse.body()
+                ),
+                httpResponse.statusCode()
+        );
     }
 
-    private <T extends BaseBody> T maybeThrow(T body)
+    private <T extends BaseBody> void maybeThrow(Response<T> response)
             throws FIInterfaceAPIException {
-        return isNull(body) ?
-                null :
-                throwIfBodyHasErrors(body);
-    }
+        List<Error> errors = response
+                .body()
+                .map(BaseBody::getErrors)
+                .orElse(Collections.emptyList());
 
-    private <T extends BaseBody> T throwIfBodyHasErrors(T body)
-            throws FIInterfaceAPIException {
-        List<Error> errors = body.getErrors();
-
-        if (nonNull(errors) && !errors.isEmpty()) {
+        if (!errors.isEmpty()) {
             throw new FIInterfaceAPIException(
-                    body.getErrors()
+                    response.statusCode(),
+                    errors
             );
-        } else {
-            return body;
+        } else if (response.statusCode() >= 400) {
+            throw new FIInterfaceAPIException(response.statusCode());
         }
     }
 
@@ -324,8 +311,9 @@ public class FIInterfaceHTTPClient {
         private RequestBodyCreatorFactory requestBodyCreatorFactory;
         private ObjectMapper objectMapper;
         private SSLContext sslContext;
-
         private HttpClient httpClient;
+        private SignatureService signatureService;
+        private DigestService digestService;
 
         /**
          * Sets the executor for handling HTTP requests.
@@ -398,6 +386,28 @@ public class FIInterfaceHTTPClient {
         }
 
         /**
+         * Sets the signature service for request signing.
+         *
+         * @param signatureService the signature service to use
+         * @return this builder instance
+         */
+        public Builder withSignatureService(SignatureService signatureService) {
+            this.signatureService = signatureService;
+            return this;
+        }
+
+        /**
+         * Sets the digest service for request body hashing.
+         *
+         * @param digestService the digest service to use
+         * @return this builder instance
+         */
+        public Builder withDigestService(DigestService digestService) {
+            this.digestService = digestService;
+            return this;
+        }
+
+        /**
          * Builds the FIInterfaceHTTPClient instance.
          * <p>
          * All required fields must be set before calling this method.
@@ -409,11 +419,15 @@ public class FIInterfaceHTTPClient {
         public FIInterfaceHTTPClient build() {
             requireNonNull(requestBodyCreatorFactory, "Request body creator factory must be configured");
             requireNonNull(objectMapper, "ObjectMapper must be configured");
+            requireNonNull(signatureService, "Signature service must be configured");
+            requireNonNull(digestService, "Digest service must be configured");
 
             return new FIInterfaceHTTPClient(
                     httpClient(),
                     requestBodyCreatorFactory,
-                    objectMapper
+                    objectMapper,
+                    signatureService,
+                    digestService
             );
         }
 

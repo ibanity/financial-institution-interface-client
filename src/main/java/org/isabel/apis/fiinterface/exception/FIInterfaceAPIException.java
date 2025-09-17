@@ -3,29 +3,27 @@ package org.isabel.apis.fiinterface.exception;
 import org.isabel.apis.fiinterface.dto.in.Error;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 public class FIInterfaceAPIException extends Exception {
 
     private final List<Error> errors;
+    private final int statusCode;
 
-    public FIInterfaceAPIException(List<Error> errors) {
-        super(
-                errorsToString(errors)
-        );
-
-        this.errors = List.copyOf(errors);
+    public FIInterfaceAPIException(int statusCode) {
+        this(statusCode, Collections.emptyList());
     }
 
-    private static String errorsToString(List<Error> errors) {
-        StringBuilder sb = new StringBuilder("Errors found!");
+    public FIInterfaceAPIException(int statusCode, List<Error> errors) {
+        super("API errors found!");
 
-        errors.forEach(error -> sb
-                .append("\n")
-                .append(error.toString())
-        );
+        this.statusCode = statusCode;
+        this.errors = errors;
+    }
 
-        return sb.toString();
+    public int getStatusCode() {
+        return this.statusCode;
     }
 
     public Collection<Error> getErrors() {

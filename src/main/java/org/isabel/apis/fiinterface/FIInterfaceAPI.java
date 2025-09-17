@@ -3,18 +3,24 @@ package org.isabel.apis.fiinterface;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.isabel.apis.fiinterface.dto.in.*;
+import org.isabel.apis.fiinterface.dto.out.CreatePaymentStatusReportRequestBody;
 import org.isabel.apis.fiinterface.exception.FIInterfaceAPIException;
 import org.isabel.apis.fiinterface.http.FIInterfaceHTTPClient;
-import org.isabel.apis.fiinterface.http.dto.GETRequest;
+import org.isabel.apis.fiinterface.http.MediaType;
+import org.isabel.apis.fiinterface.http.dto.GETJsonRequest;
+import org.isabel.apis.fiinterface.http.dto.GETXmlRequest;
+import org.isabel.apis.fiinterface.http.dto.POSTRequest;
 import org.isabel.apis.fiinterface.service.authorization.AuthorizationService;
+import org.isabel.apis.fiinterface.service.integrity.DigestService;
+import org.isabel.apis.fiinterface.service.integrity.SignatureService;
 import org.isabel.apis.fiinterface.service.uri.URIService;
 
 import javax.net.ssl.SSLContext;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.util.Optional;
-
-import static java.util.Objects.requireNonNull;
+import java.util.UUID;
 
 /**
  * Main API client for the FI (Financial Institution) Interface.
@@ -35,6 +41,8 @@ import static java.util.Objects.requireNonNull;
  *     .withBaseUrl("https://api.example.com")
  *     .withClientID("your-client-id")
  *     .withClientSecret("your-client-secret")
+ *     .withSignatureKeyId("your-signature-key-id")
+ *     .withSignaturePrivateKeyPath("/path/to/your/private/key.pem")
  *     .withSSLContext(sslContext)
  *     .build();
  *
@@ -80,16 +88,16 @@ public class FIInterfaceAPI {
      *
      * @param bankingFileID the unique identifier of the banking file
      * @return response containing VOP data and HTTP status code
-     * @throws URISyntaxException       if URI construction fails
-     * @throws IOException              if an I/O error occurs during the request
-     * @throws InterruptedException     if the request is interrupted
-     * @throws FIInterfaceAPIException  if the API returns an error response
+     * @throws URISyntaxException      if URI construction fails
+     * @throws IOException             if an I/O error occurs during the request
+     * @throws InterruptedException    if the request is interrupted
+     * @throws FIInterfaceAPIException if the API returns an error response
      */
     public Response<Vops> getVops(String bankingFileID)
             throws URISyntaxException, IOException, InterruptedException, FIInterfaceAPIException {
         LOGGER.debug("# Fetching vop with ID {}", bankingFileID);
 
-        GETRequest<Vops> request = GETRequest
+        GETJsonRequest<Vops> request = GETJsonRequest
                 .<Vops>builder()
                 .withUri(
                         uriService.getVopURI(bankingFileID)
@@ -97,6 +105,11 @@ public class FIInterfaceAPI {
                 .withResponseType(Vops.class)
                 .withAuthorizationHeader(
                         authorizationService.getAuthorizationHeader()
+                )
+                .withIdempotencyKey(
+                        UUID
+                                .randomUUID()
+                                .toString()
                 )
                 .build();
 
@@ -108,16 +121,16 @@ public class FIInterfaceAPI {
      *
      * @param bankingFileID the unique identifier of the banking file
      * @return response containing signature data and HTTP status code
-     * @throws URISyntaxException       if URI construction fails
-     * @throws IOException              if an I/O error occurs during the request
-     * @throws InterruptedException     if the request is interrupted
-     * @throws FIInterfaceAPIException  if the API returns an error response
+     * @throws URISyntaxException      if URI construction fails
+     * @throws IOException             if an I/O error occurs during the request
+     * @throws InterruptedException    if the request is interrupted
+     * @throws FIInterfaceAPIException if the API returns an error response
      */
     public Response<Signatures> getSignatures(String bankingFileID)
             throws URISyntaxException, IOException, InterruptedException, FIInterfaceAPIException {
         LOGGER.debug("# Fetching signatures with ID {}", bankingFileID);
 
-        GETRequest<Signatures> request = GETRequest
+        GETJsonRequest<Signatures> request = GETJsonRequest
                 .<Signatures>builder()
                 .withUri(
                         uriService.getSignaturesURI(bankingFileID)
@@ -126,25 +139,100 @@ public class FIInterfaceAPI {
                 .withAuthorizationHeader(
                         authorizationService.getAuthorizationHeader()
                 )
+                .withIdempotencyKey(
+                        UUID
+                                .randomUUID()
+                                .toString()
+                )
                 .build();
 
         return httpClient.get(request);
     }
 
     /**
+     * Retrieves the raw banking file as an InputStream for a specific banking file ID.
+     *
+     * @param bankingFileID the unique identifier of the banking file
+     * @return response containing InputStream of the banking file and HTTP status code
+     * @throws URISyntaxException      if URI construction fails
+     * @throws IOException             if an I/O error occurs during the request
+     * @throws InterruptedException    if the request is interrupted
+     * @throws FIInterfaceAPIException if the API returns an error response
+     */
+    public Response<InputStream> getBankingFile(String bankingFileID)
+            throws URISyntaxException, FIInterfaceAPIException, IOException, InterruptedException {
+        LOGGER.debug("# Fetching banking file with ID {}", bankingFileID);
+
+        GETXmlRequest request = GETXmlRequest
+                .builder()
+                .withUri(
+                        uriService.getBankingFileURI(bankingFileID)
+                )
+                .withAuthorizationHeader(
+                        authorizationService.getAuthorizationHeader()
+                )
+                .withIdempotencyKey(
+                        UUID
+                                .randomUUID()
+                                .toString()
+                )
+                .build();
+
+        return httpClient.get(request);
+    }
+
+    /**
+     * Creates a payment status report for a specific banking file.
+     *
+     * @param bankingFileID the unique identifier of the banking file
+     * @param body          the request body containing payment status report details
+     * @return response indicating success or failure of the operation
+     * @throws URISyntaxException      if URI construction fails
+     * @throws IOException             if an I/O error occurs during the request
+     * @throws InterruptedException    if the request is interrupted
+     * @throws FIInterfaceAPIException if the API returns an error response
+     */
+    public Response<Empty> createPaymentStatusReport(String bankingFileID, CreatePaymentStatusReportRequestBody body)
+            throws URISyntaxException, FIInterfaceAPIException, IOException, InterruptedException {
+        LOGGER.debug("# Creating payment status report for banking file ID {}", bankingFileID);
+
+        POSTRequest<Empty> request = POSTRequest
+                .<Empty>builder()
+                .withUri(
+                        uriService.createPaymentStatusReportURI(bankingFileID)
+                )
+                .withRequestBody(body)
+                .withRequestBodyMediaType(MediaType.JSON_API)
+                .withResponseType(Empty.class)
+                .withAuthorizationHeader(
+                        authorizationService.getAuthorizationHeader()
+                )
+                .withAcceptHeaderValue(MediaType.JSON_API)
+                .withIdempotencyKey(
+                        UUID
+                                .randomUUID()
+                                .toString()
+                )
+                .toSign(true)
+                .build();
+
+        return httpClient.post(request);
+    }
+
+    /**
      * Retrieves the JSON Web Key Set (JWKS) from the API.
      *
      * @return response containing JWKS data and HTTP status code
-     * @throws URISyntaxException       if URI construction fails
-     * @throws IOException              if an I/O error occurs during the request
-     * @throws InterruptedException     if the request is interrupted
-     * @throws FIInterfaceAPIException  if the API returns an error response
+     * @throws URISyntaxException      if URI construction fails
+     * @throws IOException             if an I/O error occurs during the request
+     * @throws InterruptedException    if the request is interrupted
+     * @throws FIInterfaceAPIException if the API returns an error response
      */
     public Response<Jwks> getJwks()
             throws URISyntaxException, IOException, InterruptedException, FIInterfaceAPIException {
         LOGGER.debug("# Fetching JWKS");
 
-        GETRequest<Jwks> request = GETRequest
+        GETJsonRequest<Jwks> request = GETJsonRequest
                 .<Jwks>builder()
                 .withUri(
                         uriService.getJwksURI()
@@ -153,41 +241,14 @@ public class FIInterfaceAPI {
                 .withAuthorizationHeader(
                         authorizationService.getAuthorizationHeader()
                 )
+                .withIdempotencyKey(
+                        UUID
+                                .randomUUID()
+                                .toString()
+                )
                 .build();
 
         return httpClient.get(request);
-    }
-
-    /**
-     * Downloads a banking file as binary data.
-     * <p>
-     * The file is downloaded as a binary stream and wrapped in a File object containing both the content
-     * and the filename extracted from response headers.
-     * </p>
-     *
-     * @param bankingFileID the unique identifier of the banking file to download
-     * @return response containing the file data and HTTP status code
-     * @throws URISyntaxException       if URI construction fails
-     * @throws FIInterfaceAPIException  if the API returns an error response
-     * @throws IOException              if an I/O error occurs during the request
-     * @throws InterruptedException     if the request is interrupted
-     */
-    public Response<File> getBankingFile(String bankingFileID)
-            throws URISyntaxException, FIInterfaceAPIException, IOException, InterruptedException {
-        LOGGER.debug("# Fetching banking file with ID {}", bankingFileID);
-
-        GETRequest<File> request = GETRequest
-                .<File>builder()
-                .withUri(
-                        uriService.getBankingFileURI(bankingFileID)
-                )
-                .withResponseType(File.class)
-                .withAuthorizationHeader(
-                        authorizationService.getAuthorizationHeader()
-                )
-                .build();
-
-        return httpClient.download(request);
     }
 
     /**
@@ -216,10 +277,14 @@ public class FIInterfaceAPI {
         private String baseUrl;
         private String clientID;
         private String clientSecret;
+        private String signatureKeyId;
+        private String signaturePrivateKeyPath;
 
         private AuthorizationService authorizationService;
         private URIService uriService;
         private FIInterfaceHTTPClient httpClient;
+        private SignatureService signatureService;
+        private DigestService digestService;
         private SSLContext sslContext;
 
         /**
@@ -259,6 +324,28 @@ public class FIInterfaceAPI {
          */
         public Builder withBaseUrl(String baseUrl) {
             this.baseUrl = baseUrl;
+            return this;
+        }
+
+        /**
+         * Sets the key ID for signing requests.
+         *
+         * @param signatureKeyId the key ID
+         * @return this builder instance
+         */
+        public Builder withSignatureKeyId(String signatureKeyId) {
+            this.signatureKeyId = signatureKeyId;
+            return this;
+        }
+
+        /**
+         * Sets the path to the private key file used for signing requests.
+         *
+         * @param signaturePrivateKeyPath the file path to the private key
+         * @return this builder instance
+         */
+        public Builder withSignaturePrivateKeyPath(String signaturePrivateKeyPath) {
+            this.signaturePrivateKeyPath = signaturePrivateKeyPath;
             return this;
         }
 
@@ -308,6 +395,35 @@ public class FIInterfaceAPI {
         }
 
         /**
+         * Sets a custom signature service implementation.
+         * <p>
+         * If not provided, a default SignatureService will be created using
+         * the provided key ID and private key path.
+         * </p>
+         *
+         * @param signatureService the signature service to use
+         * @return this builder instance
+         */
+        public Builder withSignatureService(SignatureService signatureService) {
+            this.signatureService = signatureService;
+            return this;
+        }
+
+        /**
+         * Sets a custom digest service implementation.
+         * <p>
+         * If not provided, a default DigestService will be created.
+         * </p>
+         *
+         * @param digestService the digest service to use
+         * @return this builder instance
+         */
+        public Builder withDigestService(DigestService digestService) {
+            this.digestService = digestService;
+            return this;
+        }
+
+        /**
          * Sets the SSL context for secure HTTPS connections.
          * <p>
          * This is required for mutual TLS authentication with the API.
@@ -331,16 +447,14 @@ public class FIInterfaceAPI {
          * </p>
          *
          * @return a new FIInterfaceAPI instance
-         * @throws IOException              if an I/O error occurs during initialization
-         * @throws InterruptedException     if the initialization is interrupted
-         * @throws URISyntaxException       if URI construction fails during initialization
-         * @throws FIInterfaceAPIException  if API initialization fails
+         * @throws IOException             if an I/O error occurs during initialization
+         * @throws InterruptedException    if the initialization is interrupted
+         * @throws URISyntaxException      if URI construction fails during initialization
+         * @throws FIInterfaceAPIException if API initialization fails
          * @throws NullPointerException    if any required field is null
          */
         public FIInterfaceAPI build()
                 throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
-            requireNonNull(this.baseUrl, "Base URL must be configured");
-
             return new FIInterfaceAPI(
                     uriService(),
                     httpClient(),
@@ -350,7 +464,7 @@ public class FIInterfaceAPI {
 
         private URIService uriService() {
             return Optional
-                    .ofNullable(this.uriService)
+                    .ofNullable(uriService)
                     .orElse(
                             apiDefaults.defaultURIService(baseUrl)
                     );
@@ -360,7 +474,11 @@ public class FIInterfaceAPI {
             return Optional
                     .ofNullable(httpClient)
                     .orElse(
-                            apiDefaults.defaultFIInterfaceHTTPClient(sslContext)
+                            apiDefaults.defaultFIInterfaceHTTPClient(
+                                    sslContext,
+                                    signatureService(),
+                                    digestService()
+                            )
                     );
         }
 
@@ -370,11 +488,30 @@ public class FIInterfaceAPI {
                     .ofNullable(authorizationService)
                     .orElse(
                             apiDefaults.defaultAuthorizationService(
-                                    baseUrl,
                                     clientID,
                                     clientSecret,
-                                    sslContext
+                                    uriService(),
+                                    httpClient()
                             )
+                    );
+        }
+
+        private SignatureService signatureService() {
+            return Optional
+                    .ofNullable(signatureService)
+                    .orElse(
+                            apiDefaults.defaultSignatureService(
+                                    signaturePrivateKeyPath,
+                                    signatureKeyId
+                            )
+                    );
+        }
+
+        private DigestService digestService() {
+            return Optional
+                    .ofNullable(digestService)
+                    .orElse(
+                            apiDefaults.defaultDigestService()
                     );
         }
     }

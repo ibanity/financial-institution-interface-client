@@ -1,5 +1,7 @@
 package org.isabel.apis.fiinterface.http.requestbody;
 
+import org.isabel.apis.fiinterface.http.MediaType;
+
 import java.lang.reflect.Field;
 
 public class URLEncodedRequestBodyCreator implements RequestBodyCreator {

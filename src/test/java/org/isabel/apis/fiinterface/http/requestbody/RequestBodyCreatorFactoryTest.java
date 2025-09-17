@@ -1,5 +1,6 @@
 package org.isabel.apis.fiinterface.http.requestbody;
 
+import org.isabel.apis.fiinterface.http.MediaType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -45,9 +46,9 @@ class RequestBodyCreatorFactoryTest {
         @DisplayName("Should create factory with single request body creator")
         void shouldCreateFactoryWithSingleRequestBodyCreator() {
             List<RequestBodyCreator> creators = List.of(urlEncodedCreator);
-            
+
             RequestBodyCreatorFactory factory = new RequestBodyCreatorFactory(creators);
-            
+
             assertNotNull(factory);
         }
 
@@ -55,9 +56,9 @@ class RequestBodyCreatorFactoryTest {
         @DisplayName("Should create factory with multiple request body creators")
         void shouldCreateFactoryWithMultipleRequestBodyCreators() {
             List<RequestBodyCreator> creators = Arrays.asList(urlEncodedCreator, jsonCreator, xmlCreator);
-            
+
             RequestBodyCreatorFactory factory = new RequestBodyCreatorFactory(creators);
-            
+
             assertNotNull(factory);
         }
 
@@ -65,9 +66,9 @@ class RequestBodyCreatorFactoryTest {
         @DisplayName("Should create factory with empty list of creators")
         void shouldCreateFactoryWithEmptyListOfCreators() {
             List<RequestBodyCreator> creators = Collections.emptyList();
-            
+
             RequestBodyCreatorFactory factory = new RequestBodyCreatorFactory(creators);
-            
+
             assertNotNull(factory);
         }
     }
@@ -86,7 +87,7 @@ class RequestBodyCreatorFactoryTest {
         @DisplayName("Should return correct creator for matching media type")
         void shouldReturnCorrectCreatorForMatchingMediaType() {
             RequestBodyCreator result = factory.getRequestBodyCreator(MediaType.URL_ENCODED);
-            
+
             assertEquals(urlEncodedCreator, result);
         }
 
@@ -96,14 +97,16 @@ class RequestBodyCreatorFactoryTest {
             // Create a mock MediaType that doesn't match any creator
             // Since we only have URL_ENCODED in our test setup, we can't directly test with another MediaType
             // But we can test the scenario where no creator matches
-            
-            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, 
-                () -> {
-                    // Create factory with empty list to simulate no matching creator
-                    RequestBodyCreatorFactory emptyFactory = new RequestBodyCreatorFactory(Collections.emptyList());
-                    emptyFactory.getRequestBodyCreator(MediaType.URL_ENCODED);
-                });
-            
+
+            IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                                                              () -> {
+                                                                  // Create factory with empty list to simulate no
+                                                                  // matching creator
+                                                                  RequestBodyCreatorFactory emptyFactory =
+                                                                          new RequestBodyCreatorFactory(Collections.emptyList());
+                                                                  emptyFactory.getRequestBodyCreator(MediaType.URL_ENCODED);
+                                                              });
+
             assertEquals("Unknown media type: URL_ENCODED", exception.getMessage());
         }
     }
@@ -116,7 +119,7 @@ class RequestBodyCreatorFactoryTest {
         void setUp() {
             // Setup different media types for different creators
             when(urlEncodedCreator.getMediaType()).thenReturn(MediaType.URL_ENCODED);
-            
+
             // Note: Since MediaType is an enum with only URL_ENCODED, 
             // we'll create a test scenario focusing on the existing MediaType
             List<RequestBodyCreator> creators = Arrays.asList(urlEncodedCreator);
@@ -129,12 +132,12 @@ class RequestBodyCreatorFactoryTest {
             // Create two creators with the same media type to test first match behavior
             RequestBodyCreator anotherUrlEncodedCreator = org.mockito.Mockito.mock(RequestBodyCreator.class);
             when(anotherUrlEncodedCreator.getMediaType()).thenReturn(MediaType.URL_ENCODED);
-            
+
             List<RequestBodyCreator> creators = Arrays.asList(urlEncodedCreator, anotherUrlEncodedCreator);
             RequestBodyCreatorFactory factoryWithDuplicates = new RequestBodyCreatorFactory(creators);
-            
+
             RequestBodyCreator result = factoryWithDuplicates.getRequestBodyCreator(MediaType.URL_ENCODED);
-            
+
             // Should return the first one (urlEncodedCreator)
             assertEquals(urlEncodedCreator, result);
         }
@@ -159,12 +162,12 @@ class RequestBodyCreatorFactoryTest {
                     return "test=body";
                 }
             };
-            
+
             List<RequestBodyCreator> creators = List.of(realCreator);
             RequestBodyCreatorFactory realFactory = new RequestBodyCreatorFactory(creators);
-            
+
             RequestBodyCreator result = realFactory.getRequestBodyCreator(MediaType.URL_ENCODED);
-            
+
             assertEquals(realCreator, result);
             assertEquals(MediaType.URL_ENCODED, result.getMediaType());
             assertEquals("test=body", result.createBody(new Object()));
@@ -176,13 +179,13 @@ class RequestBodyCreatorFactoryTest {
             // Test that factory can be created, used, and garbage collected properly
             List<RequestBodyCreator> creators = List.of(urlEncodedCreator);
             RequestBodyCreatorFactory lifecycleFactory = new RequestBodyCreatorFactory(creators);
-            
+
             // Use the factory multiple times
             for (int i = 0; i < 10; i++) {
                 RequestBodyCreator result = lifecycleFactory.getRequestBodyCreator(MediaType.URL_ENCODED);
                 assertEquals(urlEncodedCreator, result);
             }
-            
+
             // Factory should still work after repeated use
             RequestBodyCreator finalResult = lifecycleFactory.getRequestBodyCreator(MediaType.URL_ENCODED);
             assertEquals(urlEncodedCreator, finalResult);

@@ -56,6 +56,17 @@ public class URIServiceImpl implements URIService {
     }
 
     @Override
+    public URI createPaymentStatusReportURI(String bankingFileID)
+            throws URISyntaxException {
+        requireNonNull(bankingFileID, "Banking file ID is null");
+
+        return new URI(baseURL)
+                .resolve(
+                        Endpoints.CREATE_PAYMENT_STATUS_REPORT.replace(bankingFileID)
+                );
+    }
+
+    @Override
     public URI getJwksURI()
             throws URISyntaxException {
         return new URI(baseURL)

@@ -1,5 +1,7 @@
 package org.isabel.apis.fiinterface.http.requestbody;
 
+import org.isabel.apis.fiinterface.http.MediaType;
+
 import java.util.List;
 
 public class RequestBodyCreatorFactory {

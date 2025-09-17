@@ -31,25 +31,23 @@ import static org.mockito.Mockito.*;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class BearerTokenServiceTest {
 
-    @Mock
-    private URIService uriService;
-
-    @Mock
-    private FIInterfaceHTTPClient httpClient;
-
     private static final String CLIENT_ID = "test-client-id";
     private static final String CLIENT_SECRET = "test-client-secret";
     private static final String SCOPE = "test-scope";
     private static final String ACCESS_TOKEN = "test-access-token";
     private static final int EXPIRES_IN = 3600;
     private static final URI TOKEN_URI = URI.create("https://api.example.com/token");
-
+    @Mock
+    private URIService uriService;
+    @Mock
+    private FIInterfaceHTTPClient httpClient;
     private Token token;
     private Response<Token> tokenResponse;
     private BearerTokenService bearerTokenService;
 
     @BeforeEach
-    void setUp() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+    void setUp()
+            throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
         token = new Token();
         token.setAccessToken(ACCESS_TOKEN);
         token.setTokenType("Bearer");
@@ -61,7 +59,8 @@ class BearerTokenServiceTest {
         when(uriService.createTokenURI()).thenReturn(TOKEN_URI);
         when(httpClient.post(any(POSTRequest.class))).thenReturn(tokenResponse);
 
-        bearerTokenService = BearerTokenService.builder()
+        bearerTokenService = BearerTokenService
+                .builder()
                 .withUriService(uriService)
                 .withClientID(CLIENT_ID)
                 .withClientSecret(CLIENT_SECRET)
@@ -78,7 +77,8 @@ class BearerTokenServiceTest {
         @DisplayName("Should create BearerTokenService with all required fields")
         void shouldCreateBearerTokenServiceWithAllRequiredFields()
                 throws IOException, URISyntaxException, InterruptedException {
-            BearerTokenService service = BearerTokenService.builder()
+            BearerTokenService service = BearerTokenService
+                    .builder()
                     .withUriService(uriService)
                     .withClientID(CLIENT_ID)
                     .withClientSecret(CLIENT_SECRET)
@@ -92,7 +92,8 @@ class BearerTokenServiceTest {
         @Test
         @DisplayName("Should throw NullPointerException when URIService is missing")
         void shouldThrowNullPointerExceptionWhenUriServiceIsMissing() {
-            BearerTokenService.Builder builder = BearerTokenService.builder()
+            BearerTokenService.Builder builder = BearerTokenService
+                    .builder()
                     .withClientID(CLIENT_ID)
                     .withClientSecret(CLIENT_SECRET)
                     .withScope(SCOPE)
@@ -104,7 +105,8 @@ class BearerTokenServiceTest {
         @Test
         @DisplayName("Should throw NullPointerException when client ID is missing")
         void shouldThrowNullPointerExceptionWhenClientIdIsMissing() {
-            BearerTokenService.Builder builder = BearerTokenService.builder()
+            BearerTokenService.Builder builder = BearerTokenService
+                    .builder()
                     .withUriService(uriService)
                     .withClientSecret(CLIENT_SECRET)
                     .withScope(SCOPE)
@@ -116,7 +118,8 @@ class BearerTokenServiceTest {
         @Test
         @DisplayName("Should throw NullPointerException when client secret is missing")
         void shouldThrowNullPointerExceptionWhenClientSecretIsMissing() {
-            BearerTokenService.Builder builder = BearerTokenService.builder()
+            BearerTokenService.Builder builder = BearerTokenService
+                    .builder()
                     .withUriService(uriService)
                     .withClientID(CLIENT_ID)
                     .withScope(SCOPE)
@@ -128,7 +131,8 @@ class BearerTokenServiceTest {
         @Test
         @DisplayName("Should throw NullPointerException when scope is missing")
         void shouldThrowNullPointerExceptionWhenScopeIsMissing() {
-            BearerTokenService.Builder builder = BearerTokenService.builder()
+            BearerTokenService.Builder builder = BearerTokenService
+                    .builder()
                     .withUriService(uriService)
                     .withClientID(CLIENT_ID)
                     .withClientSecret(CLIENT_SECRET)
@@ -140,7 +144,8 @@ class BearerTokenServiceTest {
         @Test
         @DisplayName("Should throw NullPointerException when HTTP client is missing")
         void shouldThrowNullPointerExceptionWhenHttpClientIsMissing() {
-            BearerTokenService.Builder builder = BearerTokenService.builder()
+            BearerTokenService.Builder builder = BearerTokenService
+                    .builder()
                     .withUriService(uriService)
                     .withClientID(CLIENT_ID)
                     .withClientSecret(CLIENT_SECRET)
@@ -194,7 +199,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should successfully refresh token and make HTTP request")
-        void shouldSuccessfullyRefreshTokenAndMakeHttpRequest() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldSuccessfullyRefreshTokenAndMakeHttpRequest()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             bearerTokenService.refresh();
 
             verify(httpClient).post(any(POSTRequest.class));
@@ -207,7 +213,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should throw IllegalStateException when response body is empty")
-        void shouldThrowIllegalStateExceptionWhenResponseBodyIsEmpty() throws IOException, InterruptedException, FIInterfaceAPIException {
+        void shouldThrowIllegalStateExceptionWhenResponseBodyIsEmpty()
+                throws IOException, InterruptedException, FIInterfaceAPIException {
             // Create real Response with empty body
             Response<Token> emptyResponse = new Response<>(Optional.empty(), 400);
             when(httpClient.post(any(POSTRequest.class))).thenReturn(emptyResponse);
@@ -217,7 +224,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should propagate IOException when HTTP request fails")
-        void shouldPropagateIOExceptionWhenHttpRequestFails() throws IOException, InterruptedException, FIInterfaceAPIException {
+        void shouldPropagateIOExceptionWhenHttpRequestFails()
+                throws IOException, InterruptedException, FIInterfaceAPIException {
             when(httpClient.post(any(POSTRequest.class))).thenThrow(new IOException("Network error"));
 
             assertThrows(IOException.class, () -> bearerTokenService.refresh());
@@ -225,7 +233,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should propagate InterruptedException when request is interrupted")
-        void shouldPropagateInterruptedExceptionWhenRequestIsInterrupted() throws IOException, InterruptedException, FIInterfaceAPIException {
+        void shouldPropagateInterruptedExceptionWhenRequestIsInterrupted()
+                throws IOException, InterruptedException, FIInterfaceAPIException {
             when(httpClient.post(any(POSTRequest.class))).thenThrow(new InterruptedException("Interrupted"));
 
             assertThrows(InterruptedException.class, () -> bearerTokenService.refresh());
@@ -233,7 +242,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should propagate URISyntaxException when URI creation fails")
-        void shouldPropagateURISyntaxExceptionWhenUriCreationFails() throws URISyntaxException {
+        void shouldPropagateURISyntaxExceptionWhenUriCreationFails()
+                throws URISyntaxException {
             when(uriService.createTokenURI()).thenThrow(new URISyntaxException("invalid", "Invalid URI"));
 
             assertThrows(URISyntaxException.class, () -> bearerTokenService.refresh());
@@ -241,16 +251,20 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should propagate FIInterfaceAPIException when API call fails")
-        void shouldPropagateFIInterfaceAPIExceptionWhenApiCallFails() throws IOException, InterruptedException, FIInterfaceAPIException {
-            FIInterfaceAPIException apiException = new FIInterfaceAPIException(Collections.emptyList());
+        void shouldPropagateFIInterfaceAPIExceptionWhenApiCallFails()
+                throws IOException, InterruptedException, FIInterfaceAPIException {
+            FIInterfaceAPIException apiException = new FIInterfaceAPIException(400, Collections.emptyList());
             when(httpClient.post(any(POSTRequest.class))).thenThrow(apiException);
 
-            assertThrows(FIInterfaceAPIException.class, () -> bearerTokenService.refresh());
+            FIInterfaceAPIException thrown =
+                    assertThrows(FIInterfaceAPIException.class, () -> bearerTokenService.refresh());
+            assertEquals(400, thrown.getStatusCode());
         }
 
         @Test
         @DisplayName("Should return valid authorization header after token refresh")
-        void shouldReturnValidAuthorizationHeaderAfterTokenRefresh() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldReturnValidAuthorizationHeaderAfterTokenRefresh()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             bearerTokenService.refresh();
 
             AuthorizationService.AuthorizationHeader header = bearerTokenService.getAuthorizationHeader();
@@ -264,7 +278,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should not refresh token when it has not expired")
-        void shouldNotRefreshTokenWhenItHasNotExpired() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldNotRefreshTokenWhenItHasNotExpired()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             bearerTokenService.refresh();
             bearerTokenService.getAuthorizationHeader();
             reset(httpClient);
@@ -280,7 +295,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should create proper POST request with correct parameters")
-        void shouldCreateProperPostRequestWithCorrectParameters() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldCreateProperPostRequestWithCorrectParameters()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             ArgumentCaptor<POSTRequest> requestCaptor = ArgumentCaptor.forClass(POSTRequest.class);
 
             bearerTokenService.refresh();
@@ -296,7 +312,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should generate valid Basic authentication header")
-        void shouldGenerateValidBasicAuthenticationHeader() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldGenerateValidBasicAuthenticationHeader()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             ArgumentCaptor<POSTRequest> requestCaptor = ArgumentCaptor.forClass(POSTRequest.class);
 
             bearerTokenService.refresh();
@@ -304,20 +321,29 @@ class BearerTokenServiceTest {
             verify(httpClient).post(requestCaptor.capture());
             POSTRequest<?> capturedRequest = requestCaptor.getValue();
 
-            AuthorizationService.AuthorizationHeader authHeader = capturedRequest.authorizationHeader();
+            AuthorizationService.AuthorizationHeader authHeader = capturedRequest
+                    .authorizationHeader()
+                    .get();
             assertNotNull(authHeader);
             assertEquals("Authorization", authHeader.name());
-            assertTrue(authHeader.value().startsWith("Basic "));
+            assertTrue(authHeader
+                               .value()
+                               .startsWith("Basic "));
 
             // Verify the Basic auth is properly encoded
-            String encodedCredentials = authHeader.value().substring("Basic ".length());
-            String decodedCredentials = new String(java.util.Base64.getDecoder().decode(encodedCredentials));
+            String encodedCredentials = authHeader
+                    .value()
+                    .substring("Basic ".length());
+            String decodedCredentials = new String(java.util.Base64
+                                                           .getDecoder()
+                                                           .decode(encodedCredentials));
             assertEquals(CLIENT_ID + ":" + CLIENT_SECRET, decodedCredentials);
         }
 
         @Test
         @DisplayName("Should calculate token expiry time correctly")
-        void shouldCalculateTokenExpiryTimeCorrectly() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldCalculateTokenExpiryTimeCorrectly()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             bearerTokenService.refresh();
 
             // The expiry time should be calculated correctly with buffer
@@ -344,7 +370,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should handle token with different token types")
-        void shouldHandleTokenWithDifferentTokenTypes() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldHandleTokenWithDifferentTokenTypes()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             // Create real Token with different token type
             Token customToken = new Token();
             customToken.setAccessToken("custom-token");
@@ -363,7 +390,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should handle multiple consecutive refresh calls")
-        void shouldHandleMultipleConsecutiveRefreshCalls() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldHandleMultipleConsecutiveRefreshCalls()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             // First refresh
             bearerTokenService.refresh();
             AuthorizationService.AuthorizationHeader header1 = bearerTokenService.getAuthorizationHeader();
@@ -378,7 +406,8 @@ class BearerTokenServiceTest {
 
         @Test
         @DisplayName("Should automatically refresh token when expired during getAuthorizationHeader call")
-        void shouldAutomaticallyRefreshTokenWhenExpiredDuringGetAuthorizationHeaderCall() throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
+        void shouldAutomaticallyRefreshTokenWhenExpiredDuringGetAuthorizationHeaderCall()
+                throws IOException, InterruptedException, URISyntaxException, FIInterfaceAPIException {
             // Create a token with very short expiry time to simulate expired token
             Token expiredToken = new Token();
             expiredToken.setAccessToken("expired-token");

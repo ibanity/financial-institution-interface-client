@@ -1,11 +1,12 @@
 package org.isabel.apis.fiinterface.http.requestbody;
 
+import org.isabel.apis.fiinterface.http.MediaType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class URLEncodedRequestBodyCreatorTest {
 
@@ -14,6 +15,142 @@ class URLEncodedRequestBodyCreatorTest {
     @BeforeEach
     void setUp() {
         creator = new URLEncodedRequestBodyCreator();
+    }
+
+    static class SimpleTestObject {
+        private String stringField;
+        private int intField;
+
+        public SimpleTestObject(String stringField, int intField) {
+            this.stringField = stringField;
+            this.intField = intField;
+        }
+    }
+
+    static class SingleFieldTestObject {
+        private String singleField;
+
+        public SingleFieldTestObject(String singleField) {
+            this.singleField = singleField;
+        }
+    }
+
+    static class EmptyTestObject {
+        // No fields
+    }
+
+    // Test classes for various scenarios
+
+    static class MultiFieldTestObject {
+        private String field1;
+        private String field2;
+        private int intValue;
+        private long longValue;
+        private boolean booleanValue;
+        private double doubleValue;
+
+        public MultiFieldTestObject(
+                String field1, String field2, int intValue,
+                long longValue, boolean booleanValue, double doubleValue
+        ) {
+            this.field1 = field1;
+            this.field2 = field2;
+            this.intValue = intValue;
+            this.longValue = longValue;
+            this.booleanValue = booleanValue;
+            this.doubleValue = doubleValue;
+        }
+    }
+
+    static class BooleanTestObject {
+        private boolean booleanField;
+
+        public BooleanTestObject(boolean booleanField) {
+            this.booleanField = booleanField;
+        }
+    }
+
+    static class NumericTestObject {
+        private int intValue;
+        private long longValue;
+        private double doubleValue;
+        private float floatValue;
+
+        public NumericTestObject(int intValue, long longValue, double doubleValue, float floatValue) {
+            this.intValue = intValue;
+            this.longValue = longValue;
+            this.doubleValue = doubleValue;
+            this.floatValue = floatValue;
+        }
+    }
+
+    static class PrivateFieldTestObject {
+        private String privateString;
+        private int privateInt;
+
+        public PrivateFieldTestObject(String privateString, int privateInt) {
+            this.privateString = privateString;
+            this.privateInt = privateInt;
+        }
+    }
+
+    static class PublicFieldTestObject {
+        public String publicString;
+        public int publicInt;
+    }
+
+    static class ProtectedFieldTestObject {
+        protected String protectedField;
+
+        public ProtectedFieldTestObject(String protectedField) {
+            this.protectedField = protectedField;
+        }
+    }
+
+    static class PackagePrivateFieldTestObject {
+        String packageField;
+    }
+
+    static class ComplexTestObject {
+        private String grantType;
+        private String scope;
+        private String clientId;
+        private String clientSecret;
+        private boolean active;
+        private int expiresIn;
+        private long timestamp;
+
+        public ComplexTestObject(
+                String grantType, String scope, String clientId,
+                String clientSecret, boolean active, int expiresIn, long timestamp
+        ) {
+            this.grantType = grantType;
+            this.scope = scope;
+            this.clientId = clientId;
+            this.clientSecret = clientSecret;
+            this.active = active;
+            this.expiresIn = expiresIn;
+            this.timestamp = timestamp;
+        }
+    }
+
+    static class ParentTestObject {
+        protected String parentField;
+
+        public ParentTestObject(String parentField) {
+            this.parentField = parentField;
+        }
+    }
+
+    static class ChildTestObject extends ParentTestObject {
+        private String childField;
+        private int childInt;
+
+        public ChildTestObject(String childField, int childInt, String parentField) {
+            super(parentField);
+            this.childField = childField;
+            this.childInt = childInt;
+        }
     }
 
     @Nested
@@ -26,7 +163,7 @@ class URLEncodedRequestBodyCreatorTest {
             MediaType mediaType = creator.getMediaType();
 
             assertEquals(MediaType.URL_ENCODED, mediaType);
-            assertEquals("application/x-www-form-urlencoded", mediaType.getContentTypeHeaderValue());
+            assertEquals("application/x-www-form-urlencoded", mediaType.mime());
         }
     }
 
@@ -48,12 +185,13 @@ class URLEncodedRequestBodyCreatorTest {
         @DisplayName("Should create URL encoded body with multiple fields")
         void shouldCreateUrlEncodedBodyWithMultipleFields() {
             MultiFieldTestObject testObject = new MultiFieldTestObject(
-                "value1", "value2", 123, 456L, true, 3.14
+                    "value1", "value2", 123, 456L, true, 3.14
             );
 
             String result = creator.createBody(testObject);
 
-            assertEquals("field1=value1&field2=value2&intValue=123&longValue=456&booleanValue=true&doubleValue=3.14", result);
+            assertEquals("field1=value1&field2=value2&intValue=123&longValue=456&booleanValue=true&doubleValue=3.14",
+                         result);
         }
 
         @Test
@@ -155,18 +293,20 @@ class URLEncodedRequestBodyCreatorTest {
         @DisplayName("Should create valid URL encoded string for complex object")
         void shouldCreateValidUrlEncodedStringForComplexObject() {
             ComplexTestObject testObject = new ComplexTestObject(
-                "client_credentials",
-                "read write",
-                "testClientId",
-                "testClientSecret",
-                true,
-                3600,
-               12345
+                    "client_credentials",
+                    "read write",
+                    "testClientId",
+                    "testClientSecret",
+                    true,
+                    3600,
+                    12345
             );
 
             String result = creator.createBody(testObject);
 
-            assertEquals("grantType=client_credentials&scope=read write&clientId=testClientId&clientSecret=testClientSecret&active=true&expiresIn=3600&timestamp=12345", result);
+            assertEquals("grantType=client_credentials&scope=read " +
+                                 "write&clientId=testClientId&clientSecret=testClientSecret&active=true&expiresIn" +
+                                 "=3600&timestamp=12345", result);
         }
 
         @Test
@@ -188,138 +328,6 @@ class URLEncodedRequestBodyCreatorTest {
             String result = creator.createBody(testObject);
 
             assertEquals("childField=childValue&childInt=42", result);
-        }
-    }
-
-    // Test classes for various scenarios
-
-    static class SimpleTestObject {
-        private String stringField;
-        private int intField;
-
-        public SimpleTestObject(String stringField, int intField) {
-            this.stringField = stringField;
-            this.intField = intField;
-        }
-    }
-
-    static class SingleFieldTestObject {
-        private String singleField;
-
-        public SingleFieldTestObject(String singleField) {
-            this.singleField = singleField;
-        }
-    }
-
-    static class EmptyTestObject {
-        // No fields
-    }
-
-    static class MultiFieldTestObject {
-        private String field1;
-        private String field2;
-        private int intValue;
-        private long longValue;
-        private boolean booleanValue;
-        private double doubleValue;
-
-        public MultiFieldTestObject(String field1, String field2, int intValue, 
-                                   long longValue, boolean booleanValue, double doubleValue) {
-            this.field1 = field1;
-            this.field2 = field2;
-            this.intValue = intValue;
-            this.longValue = longValue;
-            this.booleanValue = booleanValue;
-            this.doubleValue = doubleValue;
-        }
-    }
-
-    static class BooleanTestObject {
-        private boolean booleanField;
-
-        public BooleanTestObject(boolean booleanField) {
-            this.booleanField = booleanField;
-        }
-    }
-
-    static class NumericTestObject {
-        private int intValue;
-        private long longValue;
-        private double doubleValue;
-        private float floatValue;
-
-        public NumericTestObject(int intValue, long longValue, double doubleValue, float floatValue) {
-            this.intValue = intValue;
-            this.longValue = longValue;
-            this.doubleValue = doubleValue;
-            this.floatValue = floatValue;
-        }
-    }
-
-    static class PrivateFieldTestObject {
-        private String privateString;
-        private int privateInt;
-
-        public PrivateFieldTestObject(String privateString, int privateInt) {
-            this.privateString = privateString;
-            this.privateInt = privateInt;
-        }
-    }
-
-    static class PublicFieldTestObject {
-        public String publicString;
-        public int publicInt;
-    }
-
-    static class ProtectedFieldTestObject {
-        protected String protectedField;
-
-        public ProtectedFieldTestObject(String protectedField) {
-            this.protectedField = protectedField;
-        }
-    }
-
-    static class PackagePrivateFieldTestObject {
-        String packageField;
-    }
-
-    static class ComplexTestObject {
-        private String grantType;
-        private String scope;
-        private String clientId;
-        private String clientSecret;
-        private boolean active;
-        private int expiresIn;
-        private long timestamp;
-
-        public ComplexTestObject(String grantType, String scope, String clientId, 
-                               String clientSecret, boolean active, int expiresIn, long timestamp) {
-            this.grantType = grantType;
-            this.scope = scope;
-            this.clientId = clientId;
-            this.clientSecret = clientSecret;
-            this.active = active;
-            this.expiresIn = expiresIn;
-            this.timestamp = timestamp;
-        }
-    }
-
-    static class ParentTestObject {
-        protected String parentField;
-
-        public ParentTestObject(String parentField) {
-            this.parentField = parentField;
-        }
-    }
-
-    static class ChildTestObject extends ParentTestObject {
-        private String childField;
-        private int childInt;
-
-        public ChildTestObject(String childField, int childInt, String parentField) {
-            super(parentField);
-            this.childField = childField;
-            this.childInt = childInt;
         }
     }
 }
